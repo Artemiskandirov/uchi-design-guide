@@ -1,0 +1,15 @@
+interface:
+  display_name: Учи.ру · Макеты и прототипы
+  short_description: Сценарии, состояния и адаптивы для всех продуктов Учи.ру
+  default_prompt: Примени $uchi-design-guide к задаче Учи.ру. Проверь версию, определи цель и нужный
+    объём, уточни только пробелы, обоснуй решение и проверь результат по критерию
+    успеха.
+  icon_small: assets/icon.svg
+  icon_large: assets/icon.svg
+policy:
+  products:
+  - chatgpt
+  - codex
+  - api
+  - atlas
+  allow_implicit_invocation: true
