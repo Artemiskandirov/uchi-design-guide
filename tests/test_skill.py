@@ -16,6 +16,7 @@ from zipfile import ZipFile
 from tools import build_release as build
 
 sys.path.insert(0, str(build.SKILL / "scripts"))
+import check_layout as layout
 import check_mobile_csv as mobile
 import check_update as update
 
@@ -94,6 +95,25 @@ class PackageTests(unittest.TestCase):
         for file in refs:
             self.assertIn("references/" + file.name, entry)
 
+    def test_static_workflow(self):
+        files = [build.SKILL / "SKILL.md", *(build.SKILL / "references").glob("*.md")]
+        rules = "\n".join(file.read_text(encoding="utf-8") for file in files)
+        self.assertNotRegex(rules.lower(), r"приложи(?:те)? (?:ссылку на )?прототип|"
+                            r"проверяемый кликами|работающий прототип|"
+                            r"если нужен кликабельный|какой путь кликабелен|"
+                            r"покаж(?:и|ите) фрагмент|старт прототипа, проверенные")
+        entry = files[0].read_text(encoding="utf-8")
+        for rule in ("без запуска Figma Prototype", "целым экраном", "16–24 px", "от 64 px"):
+            self.assertIn(rule, entry)
+
+    def test_layout_review(self):
+        review = (build.SKILL / "references/states-and-handoff.md").read_text(encoding="utf-8")
+        for case in ("132 px", "clipsContent", "Смысл", "Близость", "Читаемость", "Статика"):
+            self.assertIn(case, review)
+        assembly = (build.SKILL / "references/assembly.md").read_text(encoding="utf-8")
+        self.assertIn("## Как связать подпись и экран", assembly)
+        self.assertIn("вертикальный Auto Layout", assembly)
+
     def test_local_links(self):
         for path in (*build.SKILL.rglob("*.md"), *build.ROOT.glob("*.md")):
             for url in re.findall(r"\]\(([^)]+)\)", path.read_text(encoding="utf-8")):
@@ -123,6 +143,37 @@ class PackageTests(unittest.TestCase):
                 self.assertEqual(sha256((dest / path).read_bytes()).hexdigest(), digest)
             build.build(dest)
             self.assertEqual(sums, (dest / "SHA256SUMS").read_text())
+
+
+class LayoutTests(unittest.TestCase):
+    def row(self, **kwargs):
+        return {"own": 20, "previous": 72, "base": [390, 844],
+                "actual": [390, 844], **kwargs}
+
+    def test_whole_window_and_adaptive(self):
+        rows = [self.row(previous=None), self.row(), self.row(base=[640, 930], actual=[640, 930])]
+        self.assertEqual(layout.inspect_pairs(rows), [])
+
+    def test_wrong_caption_and_cropped_state(self):
+        bad = self.row(own=132, previous=24, actual=[390, 418])
+        result = layout.inspect_pairs([self.row(), bad])
+        self.assertEqual(result[0]["row"], 2)
+        self.assertEqual(result[0]["issues"], ["proximity", "window"])
+
+    def test_cropped_panel_and_overlap(self):
+        result = layout.inspect_pairs([self.row(actual=[390, 432]), self.row(own=-4)])
+        self.assertEqual(result[0]["issues"], ["window"])
+        self.assertIn("overlap", result[1]["issues"])
+
+    def test_custom_spacing_is_advisory(self):
+        result = layout.inspect_pairs([self.row(own=32, previous=96)])
+        self.assertEqual(result[0]["issues"], [])
+        self.assertTrue(result[0]["review_spacing"])
+
+    def test_invalid_dimensions(self):
+        for rows in ([], [self.row(base=[390, 0])], [self.row(own=True)], [{}]):
+            with self.assertRaises(ValueError):
+                layout.inspect_pairs(rows)
 
 
 class AnalyticsTests(unittest.TestCase):

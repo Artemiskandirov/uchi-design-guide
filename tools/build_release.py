@@ -12,7 +12,7 @@ NAME = "uchi-design-guide"
 SKILL = ROOT / ".agents" / "skills" / NAME
 FILES = (
     "SKILL.md", "VERSION", "agents/openai.yaml", "assets/icon.svg",
-    "scripts/check_mobile_csv.py", "scripts/check_update.py",
+    "scripts/check_mobile_csv.py", "scripts/check_update.py", "scripts/check_layout.py",
 )
 PLUGIN = "uchi-design-plugin.zip"
 STANDALONE = NAME + ".zip"
