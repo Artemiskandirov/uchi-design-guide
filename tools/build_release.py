@@ -13,7 +13,8 @@ SKILL = ROOT / ".agents" / "skills" / NAME
 FILES = (
     "SKILL.md", "VERSION", "agents/openai.yaml", "assets/icon.svg",
     "scripts/check_mobile_csv.py", "scripts/check_update.py", "scripts/check_layout.py",
-    "scripts/check_coverage.py", "scripts/collect_layout.js",
+    "scripts/check_coverage.py", "scripts/check_scenario.py", "references/scenario.md",
+    "scripts/collect_layout.js",
     "scripts/check_rebuild.py", "scripts/collect_bindings.js", "references/rebuild.md",
 )
 PLUGIN = "uchi-design-plugin.zip"

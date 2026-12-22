@@ -87,10 +87,42 @@ function sample(mode) {
   }
   add(root,box("arrow",0,24,24));
   if(mode==="unknown") add(root,box("unknown",0,723,414));
-  return collectLayout(root,bindings,["column",...wrappers],["arrow"]);
+  if(mode.startsWith("state")) {
+    bindings[1].parentKey=mode==="stateLost"?"missing":"step1";
+    if(mode==="stateColumn") {
+      for(const n of column.children[1].children) n.absoluteBoundingBox.x=522;
+    }
+    if(mode==="stateAbove") bindings[0].parentKey="step2";
+  }
+  const open=["column",...wrappers];
+  if(mode.startsWith("note")) {
+    bindings[0].noteIds=["note"];
+    const note=box("note",942,20,290);
+    note.type="TEXT";note.characters="Local rule";
+    if(mode==="noteFar"||mode==="notePadded") note.absoluteBoundingBox.x=1500;
+    if(mode==="noteOther") note.absoluteBoundingBox.y=970;
+    if(mode==="noteTie") note.absoluteBoundingBox.y=952;
+    if(mode==="noteOverlap") note.absoluteBoundingBox.y=918;
+    if(mode==="noteBlank") note.characters="  ";
+    if(mode==="noteDuplicate") bindings[1].noteIds=["note"];
+    if(mode==="noteHidden") {
+      const group=box("group",942,20);
+      group.opacity=0;open.push("group");
+      add(root,group);add(group,note);
+    } else if(["noteFrame","noteScreen","notePanel","notePadded"].includes(mode)) {
+      const wrap=box("note",942,mode==="noteScreen"?844:20);
+      note.id="detail";
+      add(root,wrap);add(wrap,note);
+      if(mode==="notePanel") add(wrap,box("ui",942,5));
+    } else if(mode!=="noteLost") add(root,note);
+  }
+  return collectLayout(root,bindings,open,["arrow"]);
 }
 const tests={};
-for(const mode of ["ok","crop","hidden","lost","caption","unknown","overlap","ungrouped"])
+for(const mode of ["ok","crop","hidden","lost","caption","unknown","overlap","ungrouped",
+   "stateOk","stateColumn","stateAbove","stateLost","noteOk","noteFrame","noteScreen",
+   "notePanel","noteOverlap","noteFar","noteOther","noteTie","noteDuplicate","noteLost",
+   "noteBlank","noteHidden","notePadded"])
   tests[mode]=sample(mode);
 process.stdout.write(JSON.stringify(tests));
 """
@@ -117,6 +149,43 @@ process.stdout.write(JSON.stringify(tests));
                 self.assertEqual(self.audit(name)["summary"][expected], 1)
         self.assertEqual(self.cases["lost"]["unresolved"], ["s2"])
         self.assertIn("overlap", self.audit("overlap")["review"][0]["issues"])
+
+    def test_state_ownership(self):
+        state = self.cases["stateOk"]["actual"][1]
+        self.assertEqual(state["parentKey"], "step1")
+        self.assertEqual(state["linkageIssues"], [])
+        for mode, index, issue in [("stateColumn", 1, "state_wrong_column"),
+                                   ("stateAbove", 0, "state_not_below"),
+                                   ("stateLost", 1, "parent_unresolved")]:
+            with self.subTest(mode=mode):
+                self.assertIn(issue, self.cases[mode]["actual"][index]["linkageIssues"])
+
+    def test_notes(self):
+        for mode in ("noteOk", "noteFrame"):
+            rows = self.cases[mode]["actual"]
+            self.assertEqual(len(rows), 2)
+            self.assertEqual(rows[0]["noteCount"], 1)
+            self.assertEqual(rows[0]["linkageIssues"], [])
+        for mode, issue, count in [("noteFar", "note_far", 1),
+                                   ("notePadded", "note_far", 1),
+                                   ("noteOther", "note_nearer_other", 1),
+                                   ("noteTie", "note_ambiguous", 1),
+                                   ("noteOverlap", "note_overlap", 1),
+                                   ("noteDuplicate", "note_ambiguous", 1),
+                                   ("noteLost", "note_missing", 0),
+                                   ("noteBlank", "note_hidden", 0),
+                                   ("noteHidden", "note_hidden", 0)]:
+            with self.subTest(mode=mode):
+                row = self.cases[mode]["actual"][0]
+                self.assertIn(issue, row["linkageIssues"])
+                self.assertEqual(row["noteCount"], count)
+
+    def test_note_id_cannot_hide_screen(self):
+        for mode in ("noteScreen", "notePanel"):
+            rows = self.cases[mode]["actual"]
+            self.assertEqual(rows[0]["noteCount"], 0)
+            self.assertIn("note_ambiguous", rows[0]["linkageIssues"])
+            self.assertEqual(rows[2], {"id": "note", "key": None})
 
     def test_plugin_examples_parse(self):
         doc = (build.SKILL / "references/figma-tools.md").read_text(encoding="utf-8")
