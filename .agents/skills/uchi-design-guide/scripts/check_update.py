@@ -3,6 +3,7 @@
 import json
 from pathlib import Path
 import re
+import socket
 from urllib.error import URLError
 from urllib.request import Request, urlopen
 from http.client import HTTPException
@@ -22,8 +23,18 @@ def version(text):
 
 
 def fetch():
+    """Повторить только запрос, прерванный по таймауту, не более одного раза."""
+    try:
+        return _fetch_once(timeout=5)
+    except (TimeoutError, socket.timeout, URLError) as exc:
+        if not isinstance(getattr(exc, "reason", exc), (TimeoutError, socket.timeout)):
+            raise
+    return _fetch_once(timeout=12)
+
+
+def _fetch_once(timeout):
     request = Request(LATEST, headers={"User-Agent": "uchi-design-guide-version", "Accept": "*/*"})
-    with urlopen(request, timeout=4) as response:
+    with urlopen(request, timeout=timeout) as response:
         data = response.read(65)
         if len(data) > 64 or response.status != 200:
             raise ValueError("Некорректный ответ")

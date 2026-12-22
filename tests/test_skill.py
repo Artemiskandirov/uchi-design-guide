@@ -6,6 +6,7 @@ from io import BytesIO, StringIO
 import json
 from pathlib import Path
 import re
+import socket
 import sys
 from tempfile import TemporaryDirectory
 import unittest
@@ -73,6 +74,28 @@ class VersionTests(unittest.TestCase):
             self.assertIsNone(req.data)
             self.assertFalse(req.has_header("Authorization"))
             self.assertLessEqual(opener.call_args.kwargs["timeout"], 5)
+
+    def test_retry_once_after_timeout(self):
+        for failure in (TimeoutError(), URLError(TimeoutError()), socket.timeout(), URLError(socket.timeout())):
+            with self.subTest(failure=failure), patch.object(update, "urlopen") as opener:
+                response = BytesIO(b"1.2.3\n")
+                response.status = 200
+                opener.side_effect = [failure, response]
+                self.assertEqual(update.fetch(), "1.2.3")
+                self.assertEqual(opener.call_count, 2)
+                self.assertEqual([a.kwargs["timeout"] for a in opener.call_args_list], [5, 12])
+                for args in opener.call_args_list:
+                    self.assertEqual(args.args[0].full_url, update.LATEST)
+
+    def test_timeout_limit(self):
+        with patch.object(update, "urlopen", side_effect=URLError(TimeoutError())) as opener:
+            self.assertEqual(update.check()["status"], "unavailable")
+            self.assertEqual(opener.call_count, 2)
+
+    def test_no_retry_on_other_network_errors(self):
+        with patch.object(update, "urlopen", side_effect=URLError("offline")) as opener:
+            self.assertEqual(update.check()["status"], "unavailable")
+            self.assertEqual(opener.call_count, 1)
 
     def test_oversized_response(self):
         with patch.object(update, "urlopen") as opener:
