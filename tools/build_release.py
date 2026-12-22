@@ -13,6 +13,7 @@ SKILL = ROOT / ".agents" / "skills" / NAME
 FILES = (
     "SKILL.md", "VERSION", "agents/openai.yaml", "assets/icon.svg",
     "scripts/check_mobile_csv.py", "scripts/check_update.py", "scripts/check_layout.py",
+    "scripts/check_coverage.py", "scripts/collect_layout.js",
 )
 PLUGIN = "uchi-design-plugin.zip"
 STANDALONE = NAME + ".zip"
@@ -69,6 +70,23 @@ def pack(target, files):
             archive.writestr(info, content, compress_type=ZIP_DEFLATED, compresslevel=9)
 
 
+def linked_entry(files, version):
+    """Копия для чтения без установки. Все внутренние ссылки ведут на один тег."""
+    base = ("https://raw.githubusercontent.com/Artemiskandirov/uchi-design-guide/"
+            f"v{version}/.agents/skills/{NAME}/")
+
+    def absolute(match):
+        path = match[1]
+        if path.startswith(("https://", "#")):
+            return match[0]
+        if path.split("#")[0] not in files:
+            raise ValueError(f"Нет файла для ссылки {path}")
+        return "](" + base + path + ")"
+
+    source = files["SKILL.md"].decode("utf-8")
+    return re.sub(r"\]\(([^)]+)\)", absolute, source).encode("utf-8")
+
+
 def build(destination):
     files = sources()
     version = files["VERSION"].decode("ascii").strip()
@@ -78,12 +96,13 @@ def build(destination):
         raise ValueError("Версии в SKILL.md и VERSION расходятся")
     destination.mkdir(exist_ok=True, parents=True)
     (destination / "VERSION").write_bytes(files["VERSION"])
+    (destination / "SKILL.md").write_bytes(linked_entry(files, version))
     standalone = {f"{NAME}/{key}": data for key, data in files.items()}
     pack(destination / STANDALONE, standalone)
     plugin = {f"skills/{key}": data for key, data in standalone.items()}
     pack(destination / PLUGIN, {**manifests(version), **plugin})
     sums = []
-    for name in ("VERSION", STANDALONE, PLUGIN):
+    for name in ("VERSION", "SKILL.md", STANDALONE, PLUGIN):
         digest = sha256((destination / name).read_bytes()).hexdigest()
         sums.append(f"{digest}  {name}\n")
     (destination / "SHA256SUMS").write_text("".join(sums), encoding="ascii")

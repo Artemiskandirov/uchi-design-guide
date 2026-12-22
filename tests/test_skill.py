@@ -137,7 +137,7 @@ class PackageTests(unittest.TestCase):
                             self.assertEqual(json.loads(zipfile.read(manifest))["version"], version)
                     self.assertEqual(len(zipfile.namelist()), len(copies) + (2 if prefix else 0))
             sums = (dest / "SHA256SUMS").read_text()
-            self.assertEqual(len(sums.splitlines()), 3)
+            self.assertEqual(len(sums.splitlines()), 4)
             for line in sums.splitlines():
                 digest, path = line.split()
                 self.assertEqual(sha256((dest / path).read_bytes()).hexdigest(), digest)
