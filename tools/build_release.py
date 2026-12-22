@@ -14,6 +14,7 @@ FILES = (
     "SKILL.md", "VERSION", "agents/openai.yaml", "assets/icon.svg",
     "scripts/check_mobile_csv.py", "scripts/check_update.py", "scripts/check_layout.py",
     "scripts/check_coverage.py", "scripts/collect_layout.js",
+    "scripts/check_rebuild.py", "scripts/collect_bindings.js", "references/rebuild.md",
 )
 PLUGIN = "uchi-design-plugin.zip"
 STANDALONE = NAME + ".zip"
@@ -45,7 +46,7 @@ def manifests(version):
     }
     ui = {
         "displayName": "Учи.ру · Макеты и прототипы",
-        "shortDescription": "Сценарии, компоненты, адаптивы и проверка макетов Учи.ру",
+        "shortDescription": "Сценарии, пересборка по UI-киту и проверка макетов Учи.ру",
         "category": "Productivity",
         "defaultPrompt": ["Примени uchi-design-guide к задаче Учи.ру и проверь версию скилла."],
     }
